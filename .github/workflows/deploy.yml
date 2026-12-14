@@ -1,0 +1,66 @@
+name: Deploy to EC2
+
+# Every push to master deploys to the AltoBeats Server (EC2).
+# You can also run it by hand: Actions → Deploy to EC2 → Run workflow.
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# Never run two deploys at once; a newer push waits for the current one.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 16  # matches the server (node v16.20.2)
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # Load every route/controller/service so syntax errors and missing
+      # modules fail here instead of on the server. (No DB connection is made.)
+      - run: node -e "require('./alto-app/routes'); console.log('routes load OK')"
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" >> ~/.ssh/known_hosts
+
+      - name: Deploy
+        env:
+          HOST: ${{ vars.DEPLOY_HOST }}
+          USER: ${{ vars.DEPLOY_USER }}
+          APP_DIR: ${{ vars.DEPLOY_PATH }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "$USER@$HOST" \
+            "APP_DIR='$APP_DIR' BRANCH='master' bash -s" < scripts/deploy.sh
+
+      - name: Check the public API
+        run: |
+          curl -fsS -o /dev/null -w "server.altobeats.com → %{http_code}\n" \
+            -X OPTIONS -H "Origin: https://www.altobeats.com" \
+            https://server.altobeats.com/api/subscribe
+
+      - name: Clean up key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

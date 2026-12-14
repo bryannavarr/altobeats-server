@@ -20,8 +20,21 @@ app.use(express.json());
 
 
 
+// Browsers may only call this API from these sites (the newsletter form posts
+// straight from the browser). Override with CORS_ORIGINS="https://a.com,https://b.com".
+const allowedOrigins = (
+  process.env.CORS_ORIGINS ||
+  "https://www.altobeats.com,https://altobeats.com,http://localhost:3000,http://localhost:3002,http://localhost:1931"
+)
+  .split(",")
+  .map((o) => o.trim());
+
 app.use(function (req, res, next) {
-  res.header("Access-Control-Allow-Origin", "http://localhost:1931");
+  const origin = req.headers.origin;
+  if (origin && allowedOrigins.includes(origin)) {
+    res.header("Access-Control-Allow-Origin", origin);
+  }
+  res.header("Vary", "Origin");
   res.header("Access-Control-Allow-Credentials", "true");
   res.header("Access-Control-Allow-Methods", "GET,PUT,POST,DELETE");
   res.header("withCredentials", true);
