@@ -32,10 +32,13 @@ const create = (body)=>{
     let emailMessage = 'Sender: ' + body.email + "\n" + "Message: " + body.message 
    
     
+    // Gmail always sends as the authenticated account, so "from" must be ours.
+    // replyTo makes hitting Reply in Gmail answer the visitor directly.
     let mailDetails = {
-      from: body.email,
+      from: `"altobeats.com" <${process.env.GMAIL_ACCT}>`,
+      replyTo: body.email,
       to: process.env.GMAIL_ACCT,
-      subject: `NEW MESSAGE FROM: ${body.name.toUpperCase()}`,
+      subject: `NEW MESSAGE FROM: ${String(body.name || "unknown").toUpperCase()}`,
       text: emailMessage
     };
     mailTransporter.sendMail(mailDetails, function (err, data) {

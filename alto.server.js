@@ -5,7 +5,6 @@ const bodyParser = require("body-parser");
 const router = require("./alto-app/routes");
 const mysql = require("./alto-app/mysql");
 
-const { handleDisconnect } = require("./alto-app/mysql");
 
 // initialize dotenv
 dotenv.config();
@@ -43,7 +42,6 @@ mysql
     console.log(`Node server is running and listening on port: ${port}`)
   )
   .catch((err) => {
-    console.error("MySQL Error :: " + JSON.stringify(err));
-    // mysql.handleDisconnect(process.env.MYSQL_URL)
+    console.error("MySQL Error :: " + JSON.stringify(err.message));
     process.exit(1);
   });
